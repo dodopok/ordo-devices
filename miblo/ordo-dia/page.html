@@ -5,95 +5,182 @@
 <meta name="viewport" content="width=240, height=240, initial-scale=1">
 <title>Ordo</title>
 <style>
-  /* Inter Tight (SIL OFL 1.1, fonts/OFL.md), latin subset, inside the app: the page has no network. */
+  /* Inside the app, the page has no network: Inter Tight for the small print, Newsreader (the
+     compass's serif) for the names. Both SIL OFL 1.1, licences beside them in fonts/. */
   @font-face { font-family: 'Inter Tight'; src: url('fonts/InterTight-latin.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+  @font-face { font-family: 'Newsreader'; src: url('fonts/Newsreader-latin.woff2') format('woff2'); font-weight: 200 800; font-style: normal; font-display: block; }
+  @font-face { font-family: 'Newsreader'; src: url('fonts/Newsreader-latin-italic.woff2') format('woff2'); font-weight: 200 800; font-style: italic; font-display: block; }
 
-  /* The same face as the compass: black background (an OLED's rest), the year ring around the
-     edge in the colours of the seasons, the day in the middle, the four offices below it. */
+  /* The same face as the compass: a black glass (an OLED's rest), the year ring around the edge
+     in the colours of the seasons, the day in the middle, the four offices below it. Flat colour
+     only: the Desk paints in RGB565 and a wide gradient would band. */
+  :root { --ink: #f3f1ec; --muted: #9ca2ae; --faint: #6c7280; --bg: #0b0c12; --hex: #c9ccd3; --gold: #e8c968;
+    --sans: 'Inter Tight', system-ui, sans-serif; --serif: 'Newsreader', Georgia, serif; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 240px; height: 240px; overflow: hidden; background: #0b0c12; }
-  body { position: relative; font-family: 'Inter Tight', system-ui, sans-serif; color: #f3f1ec;
-    -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
-  canvas { position: absolute; left: 0; top: 0; width: 240px; height: 240px; }
+  html, body { width: 240px; height: 240px; overflow: hidden; background: var(--bg); }
+  body { position: relative; font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums; }
+  canvas, svg.layer { position: absolute; left: 0; top: 0; width: 240px; height: 240px; }
 
-  .view { position: absolute; inset: 0; opacity: 0; transition: opacity 0.45s ease; pointer-events: none; }
+  .view { position: absolute; inset: 0; opacity: 0; transition: opacity 0.5s ease; pointer-events: none; }
   .view.on { opacity: 1; }
-  .t { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .col { position: absolute; inset: 30px 26px 30px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .mid { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .one { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  [hidden] { display: none !important; }
+
+  .kicker { font-size: 10px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+  .rule { width: 18px; height: 2px; border-radius: 1px; margin-top: 6px; background: var(--hex); }
 
   /* The day. */
-  #date { top: 40px; padding: 0 44px; font-size: 10.5px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: #9ba1ae; }
-  #title { top: 60px; padding: 0 34px; font-size: 17px; font-weight: 600; line-height: 1.16; letter-spacing: -0.01em;
-    white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; max-height: 60px; }
-  #title.small { font-size: 15px; }
-  #subtitle { top: 118px; padding: 0 40px; font-size: 10.5px; color: #9ba1ae; }
-  #season { top: 135px; padding: 0 40px; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
-  #streak { top: 153px; padding: 0 40px; font-size: 10.5px; color: #8a909c; }
+  #title { max-width: 176px; font-family: var(--serif); font-weight: 500; line-height: 1.08; letter-spacing: -0.005em;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; text-wrap: balance; }
+  #subtitle { max-width: 168px; margin-top: 4px; font-family: var(--serif); font-style: italic; font-size: 13px; line-height: 1.15; color: #c5c8cf;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-wrap: balance; }
+  .chips { display: flex; gap: 5px; margin-top: 9px; max-width: 182px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; height: 18px; padding: 0 8px; border-radius: 9px;
+    font-size: 9px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+  #season { color: var(--hex); background: var(--hex-12); box-shadow: inset 0 0 0 1px var(--hex-40); }
+  #season::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--hex); flex: none; }
+  #observance { color: #d9c7a8; box-shadow: inset 0 0 0 1px rgba(217, 199, 168, 0.35); }
 
-  #offices { position: absolute; left: 38px; right: 38px; top: 164px; display: flex; justify-content: space-between; }
-  .office { width: 41px; text-align: center; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; margin: 0 auto 5px; border: 1.5px solid var(--c, #ddd); background: transparent;
-    transition: background 0.4s ease, border-color 0.4s ease; }
-  .office.done .dot { background: var(--c, #ddd); }
-  .office.next .dot { animation: pulse 2.6s ease-in-out infinite; }
-  .office span { display: block; font-size: 8.5px; letter-spacing: 0.02em; color: #8a909c; white-space: nowrap; }
-  .office.done span { color: #c9ccd3; }
-  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); transform: scale(1); }
-    50% { box-shadow: 0 0 0 4px var(--glow, rgba(255, 255, 255, 0.18)); transform: scale(1.08); } }
+  #offices { position: relative; width: 160px; display: flex; justify-content: space-between; margin-top: 4px; }
+  #offices::before { content: ''; position: absolute; left: 20px; right: 20px; top: 9.5px; height: 1px; background: rgba(255, 255, 255, 0.1); }
+  .office { position: relative; width: 40px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .dot { width: 20px; height: 20px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.2);
+    display: grid; place-items: center; }
+  .dot svg { width: 12px; height: 12px; }
+  .office.done .dot { background: var(--c); box-shadow: none; }
+  .office.next .dot { box-shadow: inset 0 0 0 1.5px var(--c); animation: pulse 2.8s ease-in-out infinite; }
+  .office.next .dot::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+  .office span { font-size: 9px; letter-spacing: 0; color: var(--faint); white-space: nowrap; }
+  .office.done span { color: #d4d6dc; }
+  .office.next span { color: var(--ink); }
+  @keyframes pulse { 0%, 100% { box-shadow: inset 0 0 0 1.5px var(--c), 0 0 0 0 var(--glow); }
+    50% { box-shadow: inset 0 0 0 1.5px var(--c), 0 0 0 5px var(--glow); } }
 
-  #foot { top: 198px; padding: 0 48px; font-size: 9.5px; color: #6f7582; }
-  #foot.gold { color: #e8c968; }
+  .foot { height: 14px; margin-top: 8px; display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--faint); white-space: nowrap; }
+  .foot svg { width: 11px; height: 11px; flex: none; }
+  .foot.gold { color: var(--gold); font-weight: 500; }
+  .foot.warn { color: #e0a36a; }
 
   /* The readings. */
-  #rtitle { top: 44px; padding: 0 40px; font-size: 10.5px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: #9ba1ae; }
-  #rlist { position: absolute; left: 30px; right: 30px; top: 66px; bottom: 44px; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
-  .r { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 1.2; }
-  .r b { font-weight: 500; color: #9ba1ae; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; margin-right: 6px; }
-  .r.h { font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #6f7582; margin-top: 3px; }
+  #rlist { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: baseline; column-gap: 9px; row-gap: 6px; }
+  .rs { text-align: right; font-size: 8.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
+  .rr { text-align: left; max-width: 112px; font-family: var(--serif); font-size: 15px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rh { grid-column: 1 / -1; text-align: center; font-size: 9px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--hex); margin-top: 4px; }
+  .rh:first-child { margin-top: 0; }
+  #rlist.dense { row-gap: 3px; }
+  #rlist.dense .rr { font-size: 13.5px; }
 
-  /* The link code, and the notices. */
-  #ltitle { top: 48px; padding: 0 40px; font-size: 14px; font-weight: 600; }
-  #code { top: 78px; padding: 0 20px; font-size: 34px; font-weight: 300; letter-spacing: 0.1em; line-height: 1; color: #fff; }
-  #where { top: 128px; padding: 0 34px; font-size: 10.5px; line-height: 1.3; color: #c9ccd3; white-space: normal; }
-  #plus { top: 162px; padding: 0 40px; font-size: 10px; color: #8a909c; }
-  #valid { top: 190px; padding: 0 40px; font-size: 9.5px; color: #6f7582; }
-  #ntitle { top: 92px; padding: 0 36px; font-size: 15px; font-weight: 600; white-space: normal; line-height: 1.2; }
-  #nhint { top: 134px; padding: 0 36px; font-size: 10.5px; line-height: 1.3; color: #9ba1ae; white-space: normal; }
+  /* Which of the two faces is up, when they take turns. */
+  #pager { position: absolute; left: 0; right: 0; bottom: 21px; display: flex; justify-content: center; gap: 5px; transition: opacity 0.4s ease; }
+  #pager i { width: 4px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); transition: width 0.4s ease, background 0.4s ease; }
+  #pager i.on { width: 12px; background: rgba(255, 255, 255, 0.7); }
+
+  /* The link code. */
+  #ltitle { margin-top: 6px; font-family: var(--serif); font-size: 19px; font-weight: 500; line-height: 1.1; max-width: 176px; }
+  #code { display: flex; align-items: center; gap: 4px; margin-top: 12px; }
+  .tile { width: 22px; height: 30px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    display: grid; place-items: center; font-size: 19px; font-weight: 600; color: #fff; }
+  .tile.wait { color: transparent; animation: shimmer 1.6s ease-in-out infinite; }
+  .dash { width: 6px; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, 0.35); margin: 0 1px; }
+  @keyframes shimmer { 0%, 100% { background: rgba(255, 255, 255, 0.04); } 50% { background: rgba(255, 255, 255, 0.12); } }
+  #where { margin-top: 12px; max-width: 172px; text-wrap: balance; font-size: 10.5px; line-height: 1.35; color: #c5c8cf; }
+  #where b { font-weight: 600; color: var(--ink); }
+  #lfoot { margin-top: 9px; display: flex; gap: 6px; align-items: center; }
+  .plus { font-size: 9px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold);
+    padding: 3px 7px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(232, 201, 104, 0.4); }
+  #valid { font-size: 9.5px; color: var(--faint); }
+
+  /* The notices. */
+  .badge { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.06); }
+  .badge svg { width: 20px; height: 20px; }
+  .badge.gold { background: rgba(232, 201, 104, 0.12); color: var(--gold); }
+  .badge.warn { background: rgba(224, 163, 106, 0.12); color: #e0a36a; }
+  .badge.dim { color: var(--muted); }
+  #ntitle, #etitle { margin-top: 11px; max-width: 172px; font-family: var(--serif); font-size: 19px; font-weight: 500; line-height: 1.12; }
+  #nhint, #ehint { margin-top: 6px; max-width: 164px; text-wrap: balance; font-size: 10.5px; line-height: 1.35; color: var(--muted); }
+
+  /* Waiting: a short arc running round the ring. */
+  #spin { opacity: 0; transition: opacity 0.4s ease; }
+  #spin.on { opacity: 1; }
+  #spin circle { transform-origin: 120px 120px; animation: spin 1.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
 <canvas id="ring" width="240" height="240"></canvas>
+<svg class="layer" id="spin" viewBox="0 0 240 240" aria-hidden="true">
+  <circle cx="120" cy="120" r="111" fill="none" stroke="rgba(243,241,236,0.75)" stroke-width="5" stroke-linecap="round" stroke-dasharray="90 700"/>
+</svg>
 
-<div class="view" id="day">
-  <div class="t" id="date"></div>
-  <div class="t" id="title"></div>
-  <div class="t" id="subtitle"></div>
-  <div class="t" id="season"></div>
-  <div class="t" id="streak"></div>
+<div class="view" id="day"><div class="col">
+  <div class="kicker one" id="date"></div>
+  <div class="rule"></div>
+  <div class="mid">
+    <div id="title"></div>
+    <div id="subtitle"></div>
+    <div class="chips"><span class="chip" id="season"></span><span class="chip" id="observance"></span></div>
+  </div>
   <div id="offices"></div>
-  <div class="t" id="foot"></div>
-</div>
+  <div class="foot" id="foot"></div>
+</div></div>
 
-<div class="view" id="readings">
-  <div class="t" id="rtitle"></div>
-  <div id="rlist"></div>
-</div>
+<div class="view" id="readings"><div class="col">
+  <div class="kicker one" id="rtitle"></div>
+  <div class="rule"></div>
+  <div class="mid"><div id="rlist"></div></div>
+  <div class="foot"></div>
+</div></div>
 
-<div class="view" id="link">
-  <div class="t" id="ltitle"></div>
-  <div class="t" id="code"></div>
-  <div class="t" id="where"></div>
-  <div class="t" id="plus"></div>
-  <div class="t" id="valid"></div>
-</div>
+<div class="view" id="link"><div class="col">
+  <div class="mid">
+    <div class="kicker" id="lkicker"></div>
+    <div id="ltitle"></div>
+    <div id="code"></div>
+    <div id="where"></div>
+    <div id="lfoot"><span class="plus" id="plus"></span><span id="valid"></span></div>
+  </div>
+</div></div>
 
-<div class="view" id="notice">
-  <div class="t" id="ntitle"></div>
-  <div class="t" id="nhint"></div>
-</div>
+<div class="view" id="notice"><div class="col">
+  <div class="mid">
+    <div class="badge" id="nbadge"></div>
+    <div id="ntitle"></div>
+    <div id="nhint"></div>
+  </div>
+</div></div>
+
+<div id="pager" hidden><i></i><i></i></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const HUB_LANG = window.miblo?.lang === 'en' ? 'en' : 'pt';
+
+// Text, whatever arrives: a string as it is, a name inside an object ({ name }, { pt, en })
+// pulled out, anything else left out. textContent of an object is "[object Object]".
+function txt(v, depth = 0) {
+  if (typeof v === 'string') return v.trim();
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+  if (!v || typeof v !== 'object' || depth > 3) return '';
+  if (Array.isArray(v)) { for (const x of v) { const s = txt(x, depth + 1); if (s) return s; } return ''; }
+  for (const k of ['name', 'label', 'short', 'title', 'text', HUB_LANG, 'pt', 'en', 'es']) {
+    if (k in v) { const s = txt(v[k], depth + 1); if (s) return s; }
+  }
+  return '';
+}
+
+const ICON = {
+  check: '<svg viewBox="0 0 12 12" fill="none" stroke="#0b0c12" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 6.3l2.2 2.2 4.6-4.9"/></svg>',
+  flame: '<svg viewBox="0 0 12 12" fill="currentColor"><path d="M6.4 1c.3 1.7-.6 2.6-1.4 3.4C4.2 5.2 3.4 6 3.4 7.4A2.7 2.7 0 0 0 6 10.2a2.7 2.7 0 0 0 2.7-2.8c0-1-.4-1.7-.9-2.3-.1.8-.5 1.3-1 1.5.4-1.9-.2-3.7-.4-5.6z"/></svg>',
+  star: '<svg viewBox="0 0 12 12" fill="currentColor"><path d="M6 .8l1.5 3.4 3.7.4-2.8 2.5.8 3.6L6 8.9l-3.2 1.8.8-3.6L.8 4.6l3.7-.4z"/></svg>',
+  offline: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 7.5a11 11 0 0 1 4-2.4M17.5 7.5a11 11 0 0 0-6-2.9M5 10.4a7 7 0 0 1 3-1.7M15 10.4a7 7 0 0 0-1.7-1.2M7.6 13.2a3.5 3.5 0 0 1 4.8 0"/><circle cx="10" cy="16" r="0.9" fill="currentColor"/><path d="M3 3l14 14"/></svg>',
+  crown: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 7l3.6 3L10 4.5 13.4 10 17 7l-1.4 8H4.4z"/><path d="M4.4 15h11.2" stroke-linecap="round"/></svg>',
+  off: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M5.1 5.1l9.8 9.8"/></svg>',
+  warn: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l7.5 13h-15z"/><path d="M10 8.2v3.6"/><circle cx="10" cy="14" r="0.8" fill="currentColor"/></svg>',
+  cross: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 3v14M5.5 7.5h9"/></svg>',
+};
 
 const T = {
   pt: {
@@ -102,11 +189,11 @@ const T = {
     allDone: 'Os quatro ofícios orados', streak: (n) => `${n} dias seguidos`,
     readings: 'Leituras de hoje', morning: 'Manhã', evening: 'Tarde',
     slots: { psalm: 'Salmo', psalm_alternative: 'Salmo alt.', first_reading: '1ª leitura', second_reading: '2ª leitura', gospel: 'Evangelho' },
-    link: 'Vincule ao Ordo', where: 'No Ordo: Configurações › Aparelhos › Vincular com código', plus: 'Precisa do Ordo+',
-    valid: (m) => `o código vale por ${m} min`, asking: 'pedindo um código…',
-    premium: 'Assinatura Ordo+ vencida', premiumHint: 'renove no app e esta tela volta sozinha',
-    disabled: 'Aparelho desativado', disabledHint: 'este app foi desativado na API do Ordo',
-    waiting: 'Buscando o dia de hoje…', noApi: 'Sem resposta da API', noApiHint: 'mostrando quando conseguir',
+    kicker: 'Ordo no Miblo', link: 'Vincule ao Ordo', where: 'No Ordo: <b>Configurações › Aparelhos › Vincular com código</b>', plus: 'Ordo+',
+    valid: (m) => `vale por ${m} min`, asking: 'Pedindo um código…', askingHint: 'em instantes ele aparece aqui',
+    premium: 'Assinatura Ordo+ vencida', premiumHint: 'Renove no app e esta tela volta sozinha.',
+    disabled: 'Aparelho desativado', disabledHint: 'Este app foi desativado na API do Ordo.',
+    waiting: 'Buscando o dia de hoje…', waitingHint: 'só um instante', noApi: 'Sem resposta da API', noApiHint: 'Mostro o dia assim que ela responder.',
     offline: (hm) => `sem internet desde ${hm}`,
   },
   en: {
@@ -115,11 +202,11 @@ const T = {
     allDone: 'All four offices prayed', streak: (n) => `${n} days in a row`,
     readings: "Today's readings", morning: 'Morning', evening: 'Evening',
     slots: { psalm: 'Psalm', psalm_alternative: 'Psalm alt.', first_reading: '1st reading', second_reading: '2nd reading', gospel: 'Gospel' },
-    link: 'Link to Ordo', where: 'In Ordo: Settings › Devices › Link with a code', plus: 'Needs Ordo+',
-    valid: (m) => `the code is good for ${m} min`, asking: 'asking for a code…',
-    premium: 'Ordo+ subscription lapsed', premiumHint: 'renew in the app and this screen comes back by itself',
-    disabled: 'Device disabled', disabledHint: 'this app was disabled on the Ordo API',
-    waiting: 'Fetching today…', noApi: 'No answer from the API', noApiHint: 'showing it as soon as it comes',
+    kicker: 'Ordo on Miblo', link: 'Link to Ordo', where: 'In Ordo: <b>Settings › Devices › Link with a code</b>', plus: 'Ordo+',
+    valid: (m) => `good for ${m} min`, asking: 'Asking for a code…', askingHint: 'it shows up here in a moment',
+    premium: 'Ordo+ subscription lapsed', premiumHint: 'Renew in the app and this screen comes back by itself.',
+    disabled: 'Device disabled', disabledHint: 'This app was disabled on the Ordo API.',
+    waiting: 'Fetching today…', waitingHint: 'just a moment', noApi: 'No answer from the API', noApiHint: "I'll show the day as soon as it answers.",
     offline: (hm) => `offline since ${hm}`,
   },
   es: {
@@ -128,11 +215,11 @@ const T = {
     allDone: 'Los cuatro oficios orados', streak: (n) => `${n} días seguidos`,
     readings: 'Lecturas de hoy', morning: 'Mañana', evening: 'Tarde',
     slots: { psalm: 'Salmo', psalm_alternative: 'Salmo alt.', first_reading: '1ª lectura', second_reading: '2ª lectura', gospel: 'Evangelio' },
-    link: 'Vincule al Ordo', where: 'En Ordo: Ajustes › Dispositivos › Vincular con código', plus: 'Requiere Ordo+',
-    valid: (m) => `el código vale ${m} min`, asking: 'pidiendo un código…',
-    premium: 'Suscripción Ordo+ vencida', premiumHint: 'renuévela en la app y esta pantalla vuelve sola',
-    disabled: 'Dispositivo desactivado', disabledHint: 'esta app fue desactivada en la API de Ordo',
-    waiting: 'Buscando el día de hoy…', noApi: 'Sin respuesta de la API', noApiHint: 'se mostrará en cuanto llegue',
+    kicker: 'Ordo en Miblo', link: 'Vincule al Ordo', where: 'En Ordo: <b>Ajustes › Dispositivos › Vincular con código</b>', plus: 'Ordo+',
+    valid: (m) => `vale ${m} min`, asking: 'Pidiendo un código…', askingHint: 'aparece aquí en un instante',
+    premium: 'Suscripción Ordo+ vencida', premiumHint: 'Renuévela en la app y esta pantalla vuelve sola.',
+    disabled: 'Dispositivo desactivado', disabledHint: 'Esta app fue desactivada en la API de Ordo.',
+    waiting: 'Buscando el día de hoy…', waitingHint: 'un momento', noApi: 'Sin respuesta de la API', noApiHint: 'Muestro el día en cuanto responda.',
     offline: (hm) => `sin internet desde ${hm}`,
   },
 };
@@ -140,9 +227,22 @@ const tr = (lang) => T[String(lang ?? '').slice(0, 2)] ?? T[HUB_LANG];
 
 const GOLD = '#e8c968';
 const OFFICES = ['morning', 'midday', 'evening', 'compline'];
+const HEX = /^#[0-9a-f]{6}$/i;
+const hexOr = (v, fallback) => (typeof v === 'string' && HEX.test(v) ? v : fallback);
+const rgba = (hex, a) => {
+  const h = hexOr(hex, '#c9ccd3');
+  return `rgba(${parseInt(h.slice(1, 3), 16)}, ${parseInt(h.slice(3, 5), 16)}, ${parseInt(h.slice(5, 7), 16)}, ${a})`;
+};
+function setHex(hex) {
+  const s = document.documentElement.style;
+  s.setProperty('--hex', hex);
+  s.setProperty('--hex-12', rgba(hex, 0.12));
+  s.setProperty('--hex-40', rgba(hex, 0.4));
+}
 
 // Realistic samples, used only when the page is opened without the Miblo Hub (window.miblo
-// absent): #dia, #completo, #vinculo, #premium, #offline, #esperando. main.js feeds the same shape.
+// absent): #dia, #festa, #comemoracao, #jejum, #leituras, #completo, #offline, #vinculo,
+// #pedindo, #erro, #premium, #semapi, #esperando. main.js feeds the same shape.
 const RING = {
   progress: 0.945,
   segments: [
@@ -155,7 +255,7 @@ const RING = {
 };
 const DAY = {
   mode: 'day', lang: 'pt', date: '2026-11-09', weekday: 'Segunda-feira', title: 'Semana do Próprio 27', subtitle: null,
-  season: 'Tempo Comum', color: 'green', hex: '#66BB6A', isSunday: false, fastDay: false,
+  season: 'Tempo Comum', observance: null, color: 'green', hex: '#66BB6A', isSunday: false, fastDay: false,
   offices: { morning: true, midday: false, evening: false, compline: false }, next: 'midday', streak: 12,
   readings: { daily: [{ slot: 'psalm', ref: 'Sl 106.1-18' }, { slot: 'first_reading', ref: 'Jl 1.1-13' }, { slot: 'second_reading', ref: 'Ap 18.1-14' }, { slot: 'gospel', ref: 'Lc 14.12-24' }], morning: [], evening: [] },
   ring: RING, offline: null,
@@ -164,12 +264,18 @@ const SAMPLES = {
   dia: DAY,
   festa: { ...DAY, date: '2026-11-22', weekday: 'Domingo', title: 'Cristo Rei', subtitle: 'Último Domingo depois de Pentecostes', season: 'Tempo Comum', color: 'white', hex: '#F2EDE4', isSunday: true,
     offices: { morning: true, midday: true, evening: false, compline: false }, next: 'evening', ring: { ...RING, progress: 0.98 } },
+  comemoracao: { ...DAY, date: '2026-11-11', weekday: 'Quarta-feira', title: 'Martinho de Tours', subtitle: 'Monge e Bispo', color: 'white', hex: '#E8C968',
+    offices: { morning: true, midday: true, evening: true, compline: false }, next: 'compline', ring: { ...RING, progress: 0.951 } },
+  jejum: { ...DAY, date: '2026-11-13', weekday: 'Sexta-feira', title: 'Semana do Próprio 27', observance: 'Jejum', fastDay: true,
+    offices: { morning: false, midday: false, evening: false, compline: false }, next: 'morning', streak: 0, ring: { ...RING, progress: 0.956 } },
   completo: { ...DAY, offices: { morning: true, midday: true, evening: true, compline: true }, next: null, streak: 13 },
   offline: { ...DAY, offline: '14:02' },
   leituras: DAY,
-  vinculo: { mode: 'link', lang: 'pt', code: 'KQ7-MD4', expiresIn: 540, note: null, hint: null },
+  vinculo: { mode: 'link', lang: 'pt', code: 'KQ7-MD4', expiresIn: 540, expiresTotal: 600, note: null, hint: null },
   pedindo: { mode: 'link', lang: 'pt', code: null, expiresIn: null, note: null, hint: null },
+  erro: { mode: 'link', lang: 'pt', code: null, expiresIn: null, note: 'Não foi possível vincular', hint: 'confira no app se a conta tem Ordo+ e menos de 5 aparelhos' },
   premium: { mode: 'premium', lang: 'pt' },
+  semapi: { mode: 'waiting', lang: 'pt', offline: '08:15' },
   esperando: { mode: 'waiting', lang: 'pt', offline: null },
 };
 
@@ -181,54 +287,76 @@ ring.width = 240 * DPR;
 ring.height = 240 * DPR;
 const g = ring.getContext('2d');
 const TAU = Math.PI * 2;
+const CX = 120, CY = 120, R = 111;
 const angle = (f) => -Math.PI / 2 + f * TAU;  // Advent at the top, clockwise
+const clamp01 = (n) => Math.max(0, Math.min(1, n));
 
-// `d`: the page's data; `gold`: the four offices done (the whole ring lit in gold).
-function drawRing(d, gold) {
+function arc(from, to, width, color, alpha = 1, cap = 'butt') {
+  g.beginPath();
+  g.arc(CX, CY, R, angle(from), angle(to));
+  g.lineWidth = width;
+  g.lineCap = cap;
+  g.globalAlpha = alpha;
+  g.strokeStyle = color;
+  g.stroke();
+  g.globalAlpha = 1;
+}
+
+function marker(f, halo) {
+  const a = angle(clamp01(f));
+  const x = CX + R * Math.cos(a), y = CY + R * Math.sin(a);
+  g.beginPath(); g.arc(x, y, 8.5, 0, TAU); g.fillStyle = halo; g.fill();
+  g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fillStyle = '#0b0c12'; g.fill();
+  g.beginPath(); g.arc(x, y, 3.6, 0, TAU); g.fillStyle = '#ffffff'; g.fill();
+}
+
+function clearRing() {
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   g.clearRect(0, 0, 240, 240);
-  const cx = 120, cy = 120, r = 112, w = 7;
+}
+
+// The year: every season in its colour, the current one lit, the feasts as points and today as a
+// marker. `gold`: the four offices done, the whole ring in gold.
+function drawYear(d, gold) {
+  clearRing();
   const segs = d?.ring?.segments ?? [];
   const progress = Number(d?.ring?.progress);
-  if (!segs.length) {
-    // No year ring yet (linking, a notice): a faint full circle so the face keeps its shape.
-    g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.lineWidth = w; g.strokeStyle = 'rgba(255, 255, 255, 0.08)'; g.stroke();
-    return;
-  }
-  const gap = 0.008;  // a hair between seasons
+  if (!segs.length) { arc(0, 1, 6, '#ffffff', 0.07); return; }
+  const gap = 0.006;  // a hair between seasons
+  let lit = null;
   for (const s of segs) {
-    const from = Math.max(0, Math.min(1, Number(s.from) || 0));
-    const to = Math.max(from, Math.min(1, Number(s.to) || 0));
-    if (to - from <= 0) continue;
+    const from = clamp01(Number(s.from) || 0);
+    const to = Math.max(from, clamp01(Number(s.to) || 0));
+    if (to - from <= gap) continue;
     const current = Number.isFinite(progress) && progress >= from && progress < to;
-    g.beginPath();
-    g.arc(cx, cy, r, angle(from) + gap / 2, angle(to) - gap / 2);
-    g.lineWidth = w;
-    g.lineCap = 'butt';
-    g.globalAlpha = gold ? 1 : current ? 1 : 0.42;
-    g.strokeStyle = gold ? GOLD : (s.hex || '#ddd');
-    g.stroke();
+    if (current) lit = { from, to, hex: hexOr(s.hex, '#dddddd') };
+    arc(from + gap / 2, to - gap / 2, 6, gold ? GOLD : hexOr(s.hex, '#dddddd'), gold ? 0.92 : current ? 1 : 0.3);
   }
-  g.globalAlpha = 1;
-  // The feasts: points on the ring.
+  // The season we are in, with a soft edge of light along it.
+  if (lit && !gold) arc(lit.from + gap / 2, lit.to - gap / 2, 12, lit.hex, 0.13);
+  if (gold) arc(0, 1, 12, GOLD, 0.1);
   for (const f of d.ring.feasts ?? []) {
     const at = Number(f.at);
     if (!Number.isFinite(at)) continue;
-    const a = angle(Math.max(0, Math.min(1, at)));
-    g.beginPath();
-    g.arc(cx + r * Math.cos(a), cy + r * Math.sin(a), 2.2, 0, TAU);
-    g.fillStyle = gold ? '#fff3c4' : (f.hex || '#fff');
-    g.fill();
+    const a = angle(clamp01(at));
+    const x = CX + R * Math.cos(a), y = CY + R * Math.sin(a);
+    g.beginPath(); g.arc(x, y, 2.6, 0, TAU); g.fillStyle = '#0b0c12'; g.fill();
+    g.beginPath(); g.arc(x, y, 1.7, 0, TAU); g.fillStyle = gold ? '#fff3c4' : hexOr(f.hex, '#ffffff'); g.fill();
   }
-  // Today: a white marker on the ring, with a soft glow.
-  if (Number.isFinite(progress)) {
-    const a = angle(Math.max(0, Math.min(1, progress)));
-    const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
-    g.beginPath(); g.arc(x, y, 8, 0, TAU); g.fillStyle = 'rgba(255, 255, 255, 0.16)'; g.fill();
-    g.beginPath(); g.arc(x, y, 4.2, 0, TAU); g.fillStyle = '#0b0c12'; g.fill();
-    g.beginPath(); g.arc(x, y, 3.2, 0, TAU); g.fillStyle = '#ffffff'; g.fill();
-  }
+  if (Number.isFinite(progress)) marker(progress, rgba(gold ? GOLD : lit?.hex ?? '#ffffff', 0.3));
 }
+
+// What is left of a link code, from the top, clockwise.
+function drawCountdown(left) {
+  clearRing();
+  arc(0, 1, 5, '#ffffff', 0.07);
+  if (!(left > 0)) return;
+  const f = Math.min(1, left);
+  arc(0, f, 5, '#f3f1ec', 0.6, 'round');
+  marker(f, 'rgba(255, 255, 255, 0.18)');
+}
+
+function drawTrack() { clearRing(); arc(0, 1, 5, '#ffffff', 0.07); }
 
 // ------------------------------------------------------------------- views
 
@@ -236,11 +364,22 @@ let current = null;    // the view on screen
 let data = null;
 let cycle = null;      // the day/readings alternation
 let readingsOn = false;
+let hasReadingsNow = false;
 
 function show(id) {
-  if (current === id) return;
-  current = id;
-  for (const v of document.querySelectorAll('.view')) v.classList.toggle('on', v.id === id);
+  if (current !== id) {
+    current = id;
+    for (const v of document.querySelectorAll('.view')) v.classList.toggle('on', v.id === id);
+  }
+  const pager = $('pager');
+  pager.hidden = !(hasReadingsNow && (id === 'day' || id === 'readings'));
+  pager.children[0].classList.toggle('on', id === 'day');
+  pager.children[1].classList.toggle('on', id === 'readings');
+}
+
+function spinner(on) {
+  $('spin').classList.toggle('on', on);
+  window.miblo?.quality?.(on ? 'medium' : 'high');
 }
 
 function dateLine(d, t) {
@@ -248,59 +387,76 @@ function dateLine(d, t) {
   if (typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date)) {
     const [y, m, dd] = d.date.split('-').map(Number);
     try {
-      day = new Intl.DateTimeFormat(t.locale, { day: 'numeric', month: 'short' }).format(new Date(Date.UTC(y, m - 1, dd, 12)));
+      day = new Intl.DateTimeFormat(t.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, dd, 12)));
     } catch { day = `${dd}/${m}`; }
-    day = day.replace(/\.$/, '');
+    day = day.replace(/\./g, '').replace(/\s+de\s+/, ' ');
   }
   // The weekday as the API names it, cut to its first three letters: the line has to fit the
   // top of the circle ("SEG · 9 NOV").
-  const wd = typeof d.weekday === 'string' ? Array.from(d.weekday.replace(/[-\s].*$/, '')).slice(0, 3).join('') : '';
+  const wd = Array.from(txt(d.weekday).replace(/[-\s].*$/, '')).slice(0, 3).join('');
   return [wd, day].filter(Boolean).join(' · ');
+}
+
+// The day's name as large as it fits: two lines at the larger sizes, three at the smaller.
+function fitTitle(el, text) {
+  el.textContent = text;
+  for (const size of [26, 23, 20, 18, 16]) {
+    el.style.fontSize = `${size}px`;
+    el.style.webkitLineClamp = 'unset';
+    const lines = Math.round(el.scrollHeight / (size * 1.08));
+    if (lines <= (size >= 20 ? 2 : 3)) break;
+  }
+  el.style.webkitLineClamp = '3';
 }
 
 function renderDay(d) {
   const t = tr(d.lang);
   const done = OFFICES.filter((o) => d.offices?.[o] === true);
   const gold = done.length === 4;
-  const hex = d.hex || '#ddd';
-  drawRing(d, gold);
+  const hex = hexOr(d.hex, '#c9ccd3');
+  setHex(hex);
+  drawYear(d, gold);
   $('date').textContent = dateLine(d, t);
-  const title = d.title || '';
-  $('title').textContent = title;
-  $('title').classList.toggle('small', title.length > 34);
-  $('subtitle').textContent = d.subtitle || '';
-  $('subtitle').style.display = d.subtitle ? '' : 'none';
-  $('season').textContent = d.season || '';
-  $('season').style.color = hex;
-  $('streak').textContent = d.streak > 1 ? t.streak(d.streak) : '';
-  // The title takes one to three lines; the block (title, subtitle, season, streak) is centred
-  // between the date and the offices.
-  const lines = title.length > 34 ? 3 : title.length > 17 ? 2 : 1;
-  const rows = [['title', lines * 20], ...(d.subtitle ? [['subtitle', 15]] : []), ...(d.season ? [['season', 15]] : []), ...(d.streak > 1 ? [['streak', 15]] : [])];
-  const height = rows.reduce((n, [, h]) => n + h, 0) + (rows.length - 1) * 4;
-  let y = 58 + Math.max(0, (100 - height) / 2);
-  for (const [id, h] of rows) { $(id).style.top = `${Math.round(y)}px`; y += h + 4; }
-  const el = $('offices');
-  el.replaceChildren(...OFFICES.map((o, i) => {
+  fitTitle($('title'), txt(d.title));
+  const sub = txt(d.subtitle);
+  $('subtitle').textContent = sub;
+  $('subtitle').hidden = !sub;
+  const season = txt(d.season);
+  $('season').textContent = season;
+  $('season').hidden = !season;
+  const obs = txt(d.observance);
+  $('observance').textContent = obs;
+  $('observance').hidden = !obs;
+  const accent = gold ? GOLD : hex;
+  $('offices').replaceChildren(...OFFICES.map((o, i) => {
     const li = document.createElement('div');
-    li.className = `office${d.offices?.[o] ? ' done' : ''}${d.next === o ? ' next' : ''}`;
-    li.style.setProperty('--c', gold ? GOLD : hex);
-    li.style.setProperty('--glow', `${gold ? GOLD : hex}40`);
+    const isDone = d.offices?.[o] === true;
+    li.className = `office${isDone ? ' done' : ''}${!isDone && d.next === o ? ' next' : ''}`;
+    li.style.setProperty('--c', accent);
+    li.style.setProperty('--glow', rgba(accent, 0.22));
     const dot = document.createElement('div'); dot.className = 'dot';
+    if (isDone) dot.innerHTML = ICON.check;
     const label = document.createElement('span'); label.textContent = t.offices[i];
     li.append(dot, label);
     return li;
   }));
   const foot = $('foot');
-  foot.className = 't';
-  if (d.offline) foot.textContent = t.offline(d.offline);
-  else if (gold) { foot.textContent = t.allDone; foot.classList.add('gold'); }
+  foot.className = 'foot';
+  const streak = Number(d.streak) || 0;
+  if (d.offline) { foot.classList.add('warn'); foot.innerHTML = ICON.offline; foot.append(t.offline(txt(d.offline))); }
+  else if (gold) { foot.classList.add('gold'); foot.innerHTML = ICON.star; foot.append(t.allDone); }
+  else if (streak > 1) { foot.innerHTML = ICON.flame; foot.append(t.streak(streak)); }
   else foot.textContent = '';
 }
 
 function readingRows(d, t) {
   const rows = [];
-  const push = (list, max) => { for (const r of (Array.isArray(list) ? list : []).slice(0, max)) if (r?.ref) rows.push({ slot: t.slots[r.slot] ?? '', ref: r.ref }); };
+  const push = (list, max) => {
+    for (const r of (Array.isArray(list) ? list : []).slice(0, max)) {
+      const ref = txt(r?.ref);
+      if (ref) rows.push({ slot: t.slots[r.slot] ?? '', ref });
+    }
+  };
   const rd = d.readings ?? {};
   if (rd.daily?.length) push(rd.daily, 6);
   else {
@@ -314,45 +470,80 @@ function renderReadings(d) {
   const t = tr(d.lang);
   $('rtitle').textContent = t.readings;
   const rows = readingRows(d, t);
-  $('rlist').replaceChildren(...rows.map((r) => {
-    const div = document.createElement('div');
-    if (r.h) { div.className = 'r h'; div.textContent = r.h; return div; }
-    div.className = 'r';
-    if (r.slot) { const b = document.createElement('b'); b.textContent = r.slot; div.append(b); }
-    div.append(document.createTextNode(r.ref));
-    return div;
+  const list = $('rlist');
+  list.classList.toggle('dense', rows.length > 5);
+  list.replaceChildren(...rows.flatMap((r) => {
+    if (r.h) { const h = document.createElement('div'); h.className = 'rh'; h.textContent = r.h; return [h]; }
+    const s = document.createElement('div'); s.className = 'rs'; s.textContent = r.slot;
+    const v = document.createElement('div'); v.className = 'rr'; v.textContent = r.ref;
+    return [s, v];
   }));
   return rows.some((r) => !r.h);
 }
 
 function renderLink(d) {
   const t = tr(d.lang);
-  drawRing(null);
-  $('ltitle').textContent = d.note || t.link;
-  $('code').textContent = d.code || '';
-  $('code').style.display = d.code ? '' : 'none';
-  $('where').textContent = d.code ? t.where : (d.hint || t.asking);
-  $('where').style.top = d.code ? '128px' : '92px';
-  $('plus').textContent = d.code ? t.plus : '';
-  const m = Math.round(Number(d.expiresIn) / 60);
-  $('valid').textContent = d.code && m > 0 ? t.valid(m) : '';
+  const code = txt(d.code);
+  const note = txt(d.note);
+  hasReadingsNow = false;
+  if (note && !code) {
+    // The API refused (an unknown client, a disabled app, no Ordo+): say what and why.
+    drawTrack();
+    spinner(false);
+    notice('warn', ICON.warn, note, txt(d.hint));
+    return;
+  }
+  setHex('#c9ccd3');
+  $('lkicker').textContent = t.kicker;
+  $('ltitle').textContent = t.link;
+  const tiles = [];
+  const chars = code ? Array.from(code.toUpperCase()) : Array.from('······');
+  for (const c of chars.slice(0, 9)) {
+    if (c === '-') { const dash = document.createElement('div'); dash.className = 'dash'; tiles.push(dash); continue; }
+    const tile = document.createElement('div');
+    tile.className = code ? 'tile' : 'tile wait';
+    tile.textContent = code ? c : '';
+    tiles.push(tile);
+    if (!code && tiles.length === 3) { const dash = document.createElement('div'); dash.className = 'dash'; tiles.push(dash); }
+  }
+  $('code').replaceChildren(...tiles);
+  if (code) $('where').innerHTML = t.where;
+  else $('where').textContent = txt(d.hint) || t.askingHint;
+  $('plus').textContent = t.plus;
+  $('plus').hidden = !code;
+  const left = Number(d.expiresIn);
+  const total = Number(d.expiresTotal) || 600;
+  const m = Math.round(left / 60);
+  $('valid').textContent = code && m > 0 ? t.valid(m) : (code ? '' : t.asking);
+  if (code) { drawCountdown(left / total); spinner(false); }
+  else { drawTrack(); spinner(true); }
+  show('link');
+}
+
+function notice(kind, icon, title, hint) {
+  const badge = $('nbadge');
+  badge.className = `badge ${kind}`;
+  badge.innerHTML = icon;
+  $('ntitle').textContent = title;
+  $('nhint').textContent = hint || '';
+  $('nhint').hidden = !hint;
+  show('notice');
 }
 
 function renderNotice(d) {
   const t = tr(d.lang);
-  drawRing(null);
-  let title = '', hint = '';
-  if (d.mode === 'premium') { title = t.premium; hint = t.premiumHint; }
-  else if (d.mode === 'disabled') { title = t.disabled; hint = t.disabledHint; }
-  else if (d.offline) { title = t.noApi; hint = t.noApiHint; }
-  else { title = t.waiting; }
-  $('ntitle').textContent = title;
-  $('nhint').textContent = hint;
+  hasReadingsNow = false;
+  drawTrack();
+  if (d.mode === 'premium') { spinner(false); notice('gold', ICON.crown, t.premium, t.premiumHint); }
+  else if (d.mode === 'disabled') { spinner(false); notice('dim', ICON.off, t.disabled, t.disabledHint); }
+  else if (d.offline) { spinner(true); notice('warn', ICON.offline, t.noApi, t.noApiHint); }
+  else { spinner(true); notice('dim', ICON.cross, t.waiting, t.waitingHint); }
 }
 
 // The day and the readings take turns: the day for 14 s, the readings for 8 s.
 function startCycle(hasReadings) {
   if (cycle) { clearTimeout(cycle); cycle = null; }
+  hasReadingsNow = hasReadings;
   if (!hasReadings) { readingsOn = false; show('day'); return; }
   const tick = () => {
     readingsOn = !readingsOn;
@@ -367,24 +558,28 @@ function render(d) {
   d = d && typeof d === 'object' ? d : {};
   const sameKind = data?.mode === d.mode;
   data = d;
-  window.miblo?.quality?.('low');
   if (d.mode === 'day') {
+    spinner(false);
     renderDay(d);
     const hasReadings = renderReadings(d);
     if (!sameKind || !cycle !== !hasReadings) startCycle(hasReadings);
-    else show(hasReadings && readingsOn ? 'readings' : 'day');
+    else { hasReadingsNow = hasReadings; show(hasReadings && readingsOn ? 'readings' : 'day'); }
     return;
   }
   if (cycle) { clearTimeout(cycle); cycle = null; readingsOn = false; }
-  if (d.mode === 'link') { renderLink(d); show('link'); return; }
+  if (d.mode === 'link') { renderLink(d); return; }
   renderNotice(d);
-  show('notice');
 }
 
 const pick = () => { readingsOn = location.hash === '#leituras'; return SAMPLES[location.hash.slice(1)] || SAMPLES.dia; };
-render(window.miblo?.data ?? pick());
-window.miblo?.on?.('data', render);
-addEventListener('hashchange', () => render(pick()));
+// The fonts first: the title is sized by measuring it.
+Promise.all(['500 20px Newsreader', 'italic 13px Newsreader', '600 10px "Inter Tight"'].map((f) => document.fonts.load(f)))
+  .catch(() => null)
+  .then(() => {
+  render(window.miblo?.data ?? pick());
+  window.miblo?.on?.('data', render);
+  if (!window.miblo) addEventListener('hashchange', () => render(pick()));
+});
 </script>
 </body>
 </html>

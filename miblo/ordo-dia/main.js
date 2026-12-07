@@ -15,7 +15,7 @@
 // The API and, when it does not answer, its second host. Both are in manifest "network".
 const API_BASES = ['https://api.caminhoanglicano.com.br/api/v1', 'https://api.oficio.app/api/v1'];
 const CLIENT_ID = 'ordo-miblo';
-export const APP_VERSION = '0.1.1';
+export const APP_VERSION = '0.1.2';
 
 // How often the day is read before the API says (refresh.interval_seconds), and the back-off
 // after a failed call.
@@ -126,6 +126,8 @@ function linkData(ctx, st, note, hint) {
     code: l?.userCode ?? null,
     // Seconds the code is still valid for, rounded to the run so the page does not redraw every tick.
     expiresIn: l ? Math.max(0, Math.round((l.expiresAt - ctx.now()) / 30_000) * 30) : null,
+    // The code's whole lifetime, so the page can draw what is left of it as a ring.
+    expiresTotal: l ? Math.round((l.expiresAt - l.issuedAt) / 1000) : null,
     note: note ?? null,
     hint: hint ?? null,
   };
@@ -143,6 +145,7 @@ async function stepLinking(ctx, st) {
         st.link = {
           deviceCode: String(j.device_code ?? ''),
           userCode: String(j.user_code ?? ''),
+          issuedAt: now,
           expiresAt: now + (Number(j.expires_in) || 600) * 1000,
           intervalMs: Math.max(5, Number(j.interval) || 5) * 1000,
           nextPollAt: now + (Math.max(5, Number(j.interval) || 5) * 1000),
@@ -218,11 +221,28 @@ async function stepLinking(ctx, st) {
 
 // ---------------------------------------------------------------- linked
 
-const celebrationName = (day) => {
-  const c = day?.celebration;
-  if (typeof c === 'string') return c || null;
-  return c && typeof c.name === 'string' && c.name ? c.name : null;
-};
+// Text from the payload, whatever shape it arrives in. The API sends plain strings, but a
+// name can come as an object ({ name }, { label, short }, { pt, en }) and String(object) is the
+// "[object Object]" that used to land on screen on a commemoration. Anything that is not text
+// becomes null and the screen leaves the line out.
+export function text(v, lang, depth = 0) {
+  if (typeof v === 'string') return v.trim() || null;
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+  if (!v || typeof v !== 'object' || depth > 3) return null;
+  if (Array.isArray(v)) {
+    for (const item of v) { const s = text(item, lang, depth + 1); if (s) return s; }
+    return null;
+  }
+  for (const k of [lang, 'name', 'label', 'short', 'title', 'text', 'pt', 'en', 'es']) {
+    if (!k || !(k in v)) continue;
+    const s = text(v[k], lang, depth + 1);
+    if (s) return s;
+  }
+  return null;
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const hexOf = (v) => (typeof v === 'string' && HEX.test(v.trim()) ? v.trim() : null);
 
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
@@ -237,20 +257,35 @@ export function pageData(today, { lang, showReadings, offline }) {
   const done = Object.fromEntries(OFFICES.map((o) => [o, offices[o]?.done === true]));
   const next = OFFICES.find((o) => !done[o]) ?? null;
   const readings = today.readings ?? {};
-  const refs = (list) => (Array.isArray(list) ? list.slice(0, 6).map((r) => ({ slot: String(r.slot ?? ''), ref: String(r.reference ?? '') })) : []);
+  // The owner's language (the API localizes names and weekdays in it), else the Hub's.
+  const language = /^[a-z]{2}/i.test(String(today.language ?? '')) ? String(today.language).slice(0, 2).toLowerCase() : lang;
+  const refs = (list) => (Array.isArray(list) ? list : [])
+    .map((r) => ({ slot: typeof r?.slot === 'string' ? r.slot : '', ref: text(r?.reference, language) }))
+    .filter((r) => r.ref)
+    .slice(0, 6);
+  // `celebration` is null or { name, type, epithet, year, slug }: a feast or a commemoration
+  // names the day, its epithet ("Monge e Bispo") goes under it, else the week does.
+  const c = day.celebration;
+  const celebration = c && typeof c === 'object' && !Array.isArray(c) ? text(c.name, language) : text(c, language);
+  const epithet = c && typeof c === 'object' ? text(c.epithet, language) : null;
+  const week = text(day.title, language);
+  const title = celebration ?? week ?? text(day.season, language);
+  let subtitle = celebration ? epithet ?? week : null;
+  if (subtitle === title) subtitle = null;
+  const observance = day.observance && typeof day.observance === 'object'
+    ? text(day.observance.short, language) ?? text(day.observance.label, language)
+    : null;
   return {
     mode: 'day',
-    // The owner's language (the API localizes names and weekdays in it), else the Hub's.
-    lang: /^[a-z]{2}/i.test(String(today.language ?? '')) ? String(today.language).slice(0, 2).toLowerCase() : lang,
-    date: today.date ?? null,
-    weekday: day.weekday ?? null,
-    // `celebration` is null or { name, type }: a feast or a commemoration
-    // names the day and the week goes under it.
-    title: celebrationName(day) ?? day.title ?? null,
-    subtitle: celebrationName(day) ? day.title ?? null : null,
-    season: day.season ?? null,
-    color: day.color ?? null,
-    hex: day.color_hex ?? null,
+    lang: language,
+    date: typeof today.date === 'string' ? today.date : null,
+    weekday: text(day.weekday, language),
+    title,
+    subtitle,
+    season: text(day.season, language),
+    observance,
+    color: typeof day.color === 'string' ? day.color : null,
+    hex: hexOf(day.color_hex),
     isSunday: day.is_sunday === true,
     fastDay: day.fast_day === true,
     offices: done,
@@ -259,8 +294,8 @@ export function pageData(today, { lang, showReadings, offline }) {
     readings: showReadings ? { daily: refs(readings.daily), morning: refs(readings.morning), evening: refs(readings.evening) } : null,
     ring: ring.from && ring.to ? {
       progress: Number(ring.progress) || 0,
-      segments: (Array.isArray(ring.segments) ? ring.segments : []).map((s) => ({ from: frac(s.from), to: frac(s.to), hex: s.color_hex ?? null, season: s.season ?? null })),
-      feasts: (Array.isArray(ring.feasts) ? ring.feasts : []).map((f) => ({ at: frac(f.date), hex: f.color_hex ?? null })),
+      segments: (Array.isArray(ring.segments) ? ring.segments : []).map((s) => ({ from: frac(s.from), to: frac(s.to), hex: hexOf(s.color_hex), season: typeof s.season === 'string' ? s.season : null })),
+      feasts: (Array.isArray(ring.feasts) ? ring.feasts : []).map((f) => ({ at: frac(f.date), hex: hexOf(f.color_hex) })),
     } : null,
     offline: offline ?? null,
   };

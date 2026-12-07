@@ -7,7 +7,8 @@ na tela do aparelho.
 
 O app mostra o dia litúrgico da conta do Ordo de quem o instalou: o anel do
 ano litúrgico com a cor de cada tempo e as festas como pontos, a data, o nome
-do dia (a festa ou o santo quando há), o tempo na sua cor e os quatro ofícios
+do dia (a festa ou o santo quando há, com o epíteto), o tempo na sua cor, o
+jejum quando o livro marca e os quatro ofícios
 (Manhã, Meio-dia, Tarde, Completas) marcados conforme a pessoa ora no app;
 quando os quatro estão feitos, o anel fica dourado. Com a opção ligada, a
 tela alterna com as leituras do dia. Lembretes opcionais da Oração da Manhã e
@@ -48,8 +49,12 @@ node sim.mjs pack  /caminho/para/ordo-devices/miblo/ordo-dia   # ordo-dia.zip + 
 ```
 
 A página abre sozinha num navegador, sem o Hub, com dados de exemplo:
-`page.html#dia`, `#festa`, `#leituras`, `#completo`, `#offline`, `#vinculo`,
-`#pedindo`, `#premium`, `#esperando`.
+`page.html#dia`, `#festa`, `#comemoracao`, `#jejum`, `#leituras`, `#completo`,
+`#offline`, `#vinculo`, `#pedindo`, `#erro`, `#premium`, `#semapi`, `#esperando`.
+
+Todo texto que vem da API passa por `text()` (no `main.js`) e por `txt()` (na
+página) antes de ir para a tela: um campo que chegue como objeto vira o nome
+dentro dele, ou some, e nunca `[object Object]`.
 
 ### Estrutura
 
@@ -58,7 +63,7 @@ ordo-dia/
 ├── manifest.json     id, api 6, display "page", configurações, alertas, hosts
 ├── main.js           run(ctx): vínculo por código, leitura do dia, lembretes
 ├── page.html         a tela: anel do ano, dia, leituras, ofícios, avisos
-├── fonts/            Inter Tight (SIL OFL 1.1, OFL.md ao lado)
+├── fonts/            Inter Tight e Newsreader (SIL OFL 1.1, OFL*.md ao lado)
 └── store/            o que a loja mostra: store.json, icon.png, shot-*.png
 ```
 

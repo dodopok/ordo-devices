@@ -3,7 +3,7 @@
   "api": 6,
   "display": "page",
   "page": "page.html",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": {
     "pt": "Ordo",
     "en": "Ordo"
@@ -104,6 +104,11 @@
       "version": "0.1.1",
       "pt": "Dias com festa ou comemoração mostram o nome dela (antes saía um texto sem sentido). A virada do dia volta a acontecer na hora certa mesmo quando nada mudou desde a última consulta.",
       "en": "Days with a feast or a commemoration show its name (it used to come out as meaningless text). The day turns on time again even when nothing changed since the last look."
+    },
+    {
+      "version": "0.1.2",
+      "pt": "Comemorações e festas voltam a mostrar o nome do santo (e o epíteto, como \"Monge e Bispo\"), sem \"[object Object]\" na tela. Telas redesenhadas: nomes em serifa, o tempo litúrgico num selo na sua cor, os ofícios com marca de feito, o jejum do dia, as leituras alinhadas, o código de vínculo em blocos com o anel contando o tempo que falta, e avisos com ícone.",
+      "en": "Commemorations and feasts show the saint's name again (and the epithet, such as \"Monk and Bishop\"), with no \"[object Object]\" on screen. Redesigned screens: names in a serif, the season in a badge of its colour, ticked offices, the day's fast, aligned readings, the link code in tiles with the ring counting down, and notices with an icon."
     }
   ]
 }
